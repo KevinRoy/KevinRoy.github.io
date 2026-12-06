@@ -33,6 +33,12 @@ function cleanText(value = "") {
   return decodeEntities(String(value).replace(/<[^>]*>/g, "")).replace(/\s+/g, " ").trim();
 }
 
+function truncateSummary(text = "", maxLength = 160) {
+  const flat = String(text).replace(/\s+/g, " ").trim();
+  if (flat.length <= maxLength) return flat;
+  return `${flat.slice(0, maxLength - 1).trim()}…`;
+}
+
 function escapeHtml(value = "") {
   return String(value)
     .replace(/&/g, "&amp;")
@@ -130,7 +136,8 @@ async function fetchAibase(feed) {
     if (seen.has(link)) continue;
     seen.add(link);
 
-    const summary = cleanAibaseDescription(resolved.description || resolved.subtitle || "");
+    const content = cleanAibaseDescription(resolved.description || resolved.subtitle || "");
+    const summary = truncateSummary(content);
     const date = parseDate(resolved.createTime || resolved.timestamp);
     const source = cleanText(resolved.sourceName || "") || "AIBase";
 
@@ -141,9 +148,10 @@ async function fetchAibase(feed) {
       originalLink: link,
       aihotLink: "",
       summary,
-      content: summary,
+      content,
       date,
       source,
+      sourceBadge: "AIBase",
       category: feed.category,
     });
   }
@@ -181,9 +189,9 @@ async function fetchAihot(feed) {
     const aihotLink = (item.links && item.links.aihot) || item.aihotCanonical || "";
     const originalLink = (item.links && item.links.original) || item.url || "";
     const link = aihotLink || originalLink;
-    const summary = cleanText(item.summary || "");
+    const rawSummary = cleanText(item.summary || "");
     const reason = cleanText(item.reason || item.selectionReason || "");
-    const content = [summary, reason ? `推荐理由：${reason}` : ""].filter(Boolean).join("\n\n");
+    const content = [rawSummary, reason ? `推荐理由：${reason}` : ""].filter(Boolean).join("\n\n");
     const sourceName = item.source && item.source.name ? cleanText(item.source.name) : cleanText(item.sourceName || "");
 
     return {
@@ -192,10 +200,11 @@ async function fetchAihot(feed) {
       link,
       originalLink,
       aihotLink,
-      summary,
+      summary: truncateSummary(rawSummary || reason),
       content,
       date: parseDate(item.publishedAt || item.discoveredAt),
       source: sourceName ? `AIHOT · ${sourceName}` : "AIHOT",
+      sourceBadge: "AIHOT",
       category: feed.category,
     };
   }).filter((item) => item.title && item.link);
@@ -228,15 +237,20 @@ function groupItems(items) {
 
 function renderItems(items) {
   return items.map((item) => `
-          <a class="finance-item" href="${escapeHtml(item.localUrl)}">
-            <span${item.originalTitle ? ` title="${escapeHtml(item.originalTitle)}"` : ""}>${escapeHtml(item.title)}</span>
-            <time>${escapeHtml(formatDate(item.date))}</time>
-          </a>`).join("");
+          <article class="feed-card">
+            <div class="feed-card-row">
+              <a class="feed-card-title" href="${escapeHtml(item.localUrl)}"${item.originalTitle ? ` title="${escapeHtml(item.originalTitle)}"` : ""}>${escapeHtml(item.title)}</a>
+              <span class="feed-card-meta">
+                <span class="feed-source-badge">${escapeHtml(item.sourceBadge)}</span>
+                <time>${escapeHtml(formatDate(item.date))}</time>
+              </span>
+            </div>${item.summary ? `
+            <p class="feed-card-summary">${escapeHtml(item.summary)}</p>` : ""}
+          </article>`).join("");
 }
 
-function renderShell({ title, description, activeNav, activeSection, body }) {
+function renderShell({ title, description, activeNav, body }) {
   const navActive = (name) => activeNav === name ? " nav-tab-active" : "";
-  const sectionActive = (name) => activeSection === name ? " section-tab-active" : "";
 
   return `<!DOCTYPE html>
 <html lang="zh-CN">
@@ -266,7 +280,7 @@ function renderShell({ title, description, activeNav, activeSection, body }) {
                     <li><a class="nav-tab${navActive("ai")}" href="/ai/">AI</a></li>
                     <li><a class="nav-tab${navActive("finance")}" href="/finance/">金融</a></li>
                     <li><a class="nav-tab${navActive("game")}" href="/game/">游戏</a></li>
-                    <li><a class="nav-tab" href="/archives">归档</a></li>
+                    <li><a class="nav-tab${navActive("archives")}" href="/archives/">归档</a></li>
                   </ul>
                 </nav>
               </section>
@@ -278,19 +292,13 @@ function renderShell({ title, description, activeNav, activeSection, body }) {
 
     <div class="mid-col">
       <div class="body-wrap finance-wrap">
-        <div class="section-tabs" aria-label="内容版块">
-          <a class="section-tab${sectionActive("it")}" href="/">IT</a>
-          <a class="section-tab${sectionActive("ai")}" href="/ai/">AI</a>
-          <a class="section-tab${sectionActive("finance")}" href="/finance/">金融</a>
-          <a class="section-tab${sectionActive("game")}" href="/game/">游戏</a>
-        </div>
 ${body}
       </div>
 
       <footer id="footer">
         <div class="outer">
           <div id="footer-info">
-            <div class="footer-left">&copy; 2016 Kevin Roy</div>
+            <div class="footer-left">&copy; 2016–2026 Kevin Roy</div>
           </div>
         </div>
       </footer>
@@ -319,11 +327,10 @@ function renderPage(items, errors) {
     title: "AI 资讯",
     description: "每日聚合 AIBase 与 AIHOT 中文 AI 资讯汇总",
     activeNav: "ai",
-    activeSection: "ai",
     body: `
         <section class="finance-header">
           <h1>AI 资讯</h1>
-          <p>每日聚合 <a href="https://news.aibase.com" target="_blank" rel="noopener">AIBase</a> 与 <a href="https://aihot.news" target="_blank" rel="noopener">AIHOT</a> 中文 AI 资讯汇总，3 分钟速览行业动态。更新时间：${escapeHtml(generatedAt)}</p>
+          <p>每日聚合 <a href="https://news.aibase.com" target="_blank" rel="noopener">AIBase</a> 与 <a href="https://aihot.news" target="_blank" rel="noopener">AIHOT</a> 中文 AI 资讯汇总，3 分钟速览行业动态。<span class="feed-updated">更新时间：${escapeHtml(generatedAt)}</span></p>
         </section>
 ${sections || `
         <section class="finance-section">
@@ -347,7 +354,6 @@ function renderArticlePage(item) {
     title: item.title,
     description: item.summary || item.title,
     activeNav: "ai",
-    activeSection: "ai",
     body: `
         <article class="feed-detail">
           <p class="feed-detail-back"><a href="/ai/">返回 AI 资讯</a></p>

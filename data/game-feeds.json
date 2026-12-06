@@ -1,36 +1,48 @@
 {
+  "rss": [
+    {
+      "name": "机核",
+      "category": "机核",
+      "url": "https://www.gcores.com/rss",
+      "limit": 15
+    },
+    {
+      "name": "游研社",
+      "category": "游研社",
+      "url": "https://www.yystv.cn/rss/feed",
+      "limit": 12
+    }
+  ],
   "steam": [
     {
       "name": "Counter-Strike 2",
-      "category": "Steam 更新",
-      "appid": 730
+      "category": "Steam 官方更新",
+      "appid": 730,
+      "limit": 5
     },
     {
       "name": "Dota 2",
-      "category": "Steam 更新",
-      "appid": 570
+      "category": "Steam 官方更新",
+      "appid": 570,
+      "limit": 5
     },
     {
       "name": "PUBG: BATTLEGROUNDS",
-      "category": "Steam 更新",
-      "appid": 578080
+      "category": "Steam 官方更新",
+      "appid": 578080,
+      "limit": 5
     },
     {
       "name": "Apex Legends",
-      "category": "Steam 更新",
-      "appid": 1172470
+      "category": "Steam 官方更新",
+      "appid": 1172470,
+      "limit": 5
     },
     {
       "name": "ELDEN RING",
-      "category": "Steam 更新",
-      "appid": 1245620
-    }
-  ],
-  "gdelt": [
-    {
-      "name": "Global Gaming News",
-      "category": "行业新闻",
-      "query": "gaming"
+      "category": "Steam 官方更新",
+      "appid": 1245620,
+      "limit": 5
     }
   ]
 }

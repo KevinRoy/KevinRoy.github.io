@@ -1,27 +1,38 @@
 [
   {
+    "name": "华尔街见闻",
+    "category": "华尔街见闻",
+    "url": "https://dedicated.wallstreetcn.com/rss.xml",
+    "limit": 20
+  },
+  {
+    "name": "日经中文网",
+    "category": "日经中文网",
+    "url": "https://feedx.net/rss/nikkei.xml",
+    "limit": 15
+  },
+  {
+    "name": "雪球热议",
+    "category": "雪球热议",
+    "url": "https://xueqiu.com/hots/topic/rss",
+    "limit": 10
+  },
+  {
     "name": "Federal Reserve",
-    "category": "宏观政策",
-    "url": "https://www.federalreserve.gov/feeds/press_monetary.xml"
+    "category": "美联储动态",
+    "url": "https://www.federalreserve.gov/feeds/press_monetary.xml",
+    "limit": 8
   },
   {
     "name": "Federal Reserve Speeches",
-    "category": "宏观政策",
-    "url": "https://www.federalreserve.gov/feeds/speeches.xml"
+    "category": "美联储动态",
+    "url": "https://www.federalreserve.gov/feeds/speeches.xml",
+    "limit": 6
   },
   {
     "name": "SEC",
-    "category": "监管",
-    "url": "https://www.sec.gov/news/pressreleases.rss"
-  },
-  {
-    "name": "华尔街见闻",
-    "category": "市场快讯",
-    "url": "https://rsshub.app/wallstreetcn/live"
-  },
-  {
-    "name": "东方财富研报",
-    "category": "A 股与研报",
-    "url": "https://rsshub.app/eastmoney/report/strategyreport"
+    "category": "美国证监会",
+    "url": "https://www.sec.gov/news/pressreleases.rss",
+    "limit": 10
   }
 ]

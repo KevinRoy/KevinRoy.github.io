@@ -7,7 +7,7 @@ const ROOT = path.resolve(__dirname, "..");
 const FEEDS_PATH = path.join(ROOT, "data", "finance-feeds.json");
 const OUTPUT_PATH = path.join(ROOT, "finance", "index.html");
 const ARTICLES_DIR = path.join(ROOT, "finance", "articles");
-const MAX_ITEMS = 60;
+const CATEGORY_ORDER = ["华尔街见闻", "日经中文网", "雪球热议", "美联储动态", "美国证监会"];
 
 const entityMap = {
   amp: "&",
@@ -18,8 +18,8 @@ const entityMap = {
   nbsp: " ",
 };
 
-function decodeEntities(value) {
-  return value.replace(/&(#x?[0-9a-fA-F]+|[a-zA-Z]+);/g, (_, entity) => {
+function decodeEntities(value = "") {
+  return String(value).replace(/&(#x?[0-9a-fA-F]+|[a-zA-Z]+);/g, (_, entity) => {
     if (entity[0] === "#") {
       const code = entity[1].toLowerCase() === "x"
         ? Number.parseInt(entity.slice(2), 16)
@@ -30,27 +30,57 @@ function decodeEntities(value) {
   });
 }
 
-function stripCdata(value) {
-  return value.replace(/^<!\[CDATA\[/, "").replace(/\]\]>$/, "");
+function stripCdata(value = "") {
+  return String(value)
+    .replace(/<!\[CDATA\[/gi, "")
+    .replace(/\]\]>/g, "");
 }
 
-function stripTags(value) {
-  return value.replace(/<[^>]*>/g, "");
+function stripTags(value = "") {
+  return String(value).replace(/<[^>]*>/g, "");
 }
 
-function stripScripts(value) {
-  return value
+function stripScripts(value = "") {
+  return String(value)
     .replace(/<script\b[\s\S]*?<\/script>/gi, "")
     .replace(/<style\b[\s\S]*?<\/style>/gi, "")
     .replace(/<noscript\b[\s\S]*?<\/noscript>/gi, "");
 }
 
 function cleanText(value = "") {
-  return decodeEntities(stripTags(stripCdata(value))).replace(/\s+/g, " ").trim();
+  return decodeEntities(stripTags(decodeEntities(stripCdata(value)))).replace(/\s+/g, " ").trim();
+}
+
+function stripFeedxBoilerplate(text = "") {
+  return String(text)
+    .replace(/获取更多全文RSS[\s\S]*$/i, "")
+    .replace(/版权声明：[\s\S]*$/i, "")
+    .replace(/\s*本RSS由[\s\S]*$/i, "")
+    .trim();
+}
+
+function htmlToParagraphs(raw = "") {
+  const decoded = stripCdata(decodeEntities(stripCdata(raw)));
+  const unwrapped = stripScripts(decoded);
+  const withBreaks = unwrapped
+    .replace(/<\/(?:p|div|li|h[1-6]|blockquote)>/gi, "\n\n")
+    .replace(/<br\s*\/?>/gi, "\n\n");
+  const lines = withBreaks
+    .split(/\n{2,}/)
+    .map((part) => cleanText(part))
+    .map(stripFeedxBoilerplate)
+    .filter((part) => part && !/^\d{4}\/\d{2}\/\d{2}$/.test(part));
+  return lines.join("\n\n");
+}
+
+function truncateSummary(text = "", maxLength = 160) {
+  const flat = String(text).replace(/\s+/g, " ").trim();
+  if (flat.length <= maxLength) return flat;
+  return `${flat.slice(0, maxLength - 1).trim()}…`;
 }
 
 function escapeHtml(value = "") {
-  return value
+  return String(value)
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")
@@ -66,9 +96,13 @@ function absolutizeUrl(url, feedUrl) {
   }
 }
 
-function firstTag(block, tagName) {
+function rawTag(block, tagName) {
   const match = block.match(new RegExp(`<${tagName}[^>]*>([\\s\\S]*?)<\\/${tagName}>`, "i"));
-  return match ? cleanText(match[1]) : "";
+  return match ? match[1] : "";
+}
+
+function firstTag(block, tagName) {
+  return cleanText(rawTag(block, tagName));
 }
 
 function itemSlug(item) {
@@ -111,21 +145,22 @@ function extractOfficialContent(html, link) {
   }
 
   const paragraphs = paragraphTexts(scoped)
-    .filter((text) => !/^(last update|media contact|investor contact)/i.test(text))
-    .slice(0, 3);
-  return paragraphs.join("\n\n").slice(0, 900);
+    .map((text) => text.replace(/^(?:.*?Share\s*)?(?:--\s*>\s*)+/i, "").trim())
+    .filter((text) => text && !/^(last update|media contact|investor contact)/i.test(text))
+    .slice(0, 5);
+  return paragraphs.join("\n\n").slice(0, 1800);
 }
 
 async function fetchOfficialContent(item) {
   const url = new URL(item.link);
-  const isOfficial = url.hostname.includes("federalreserve.gov") || url.hostname.includes("sec.gov");
-  if (!isOfficial) return "";
+  if (!url.hostname.includes("federalreserve.gov")) return "";
 
   const response = await fetch(item.link, {
     headers: {
       "user-agent": "KevinRoy.github.io finance article builder (contact: https://github.com/KevinRoy)",
       "accept": "text/html,application/xhtml+xml,*/*",
     },
+    signal: AbortSignal.timeout(25000),
   });
 
   if (!response.ok) throw new Error(`${response.status} ${response.statusText}`);
@@ -138,13 +173,14 @@ function parseFeed(xml, feed) {
   const blocks = itemMatches.length ? itemMatches.map((m) => m[0]) : entryMatches.map((m) => m[0]);
   const isAtom = !itemMatches.length;
 
-  return blocks.map((block) => {
+  const items = blocks.map((block) => {
     const title = firstTag(block, "title");
     const link = isAtom ? atomLink(block, feed.url) : absolutizeUrl(firstTag(block, "link"), feed.url);
-    const summary = firstTag(block, "description") ||
-      firstTag(block, "summary") ||
-      firstTag(block, "content:encoded") ||
-      firstTag(block, "content");
+    const rawBody = rawTag(block, "content:encoded") ||
+      rawTag(block, "description") ||
+      rawTag(block, "summary") ||
+      rawTag(block, "content");
+    const content = htmlToParagraphs(rawBody).slice(0, 900);
     const date = parseDate(
       firstTag(block, "pubDate") ||
       firstTag(block, "published") ||
@@ -155,27 +191,63 @@ function parseFeed(xml, feed) {
     return {
       title,
       link,
-      summary,
+      summary: "",
+      content,
       date,
       source: feed.name,
       category: feed.category,
     };
   }).filter((item) => item.title && item.link);
+
+  items.sort((a, b) => b.date - a.date);
+  return items.slice(0, feed.limit || 15);
 }
 
-async function fetchFeed(feed) {
-  const response = await fetch(feed.url, {
-    headers: {
-      "user-agent": "KevinRoy.github.io finance feed builder (contact: https://github.com/KevinRoy)",
-      "accept": "application/rss+xml, application/atom+xml, application/xml, text/xml, */*",
-    },
-  });
+async function fetchFeed(feed, retries = 2) {
+  for (let attempt = 0; attempt <= retries; attempt += 1) {
+    try {
+      const response = await fetch(feed.url, {
+        headers: {
+          "user-agent": "Mozilla/5.0 (compatible; KevinRoy.github.io finance feed builder; +https://github.com/KevinRoy)",
+          "accept": "application/rss+xml, application/atom+xml, application/xml, text/xml, */*",
+        },
+        signal: AbortSignal.timeout(45000),
+      });
 
-  if (!response.ok) {
-    throw new Error(`${response.status} ${response.statusText}`);
+      if (!response.ok) {
+        throw new Error(`${response.status} ${response.statusText}`);
+      }
+
+      const items = parseFeed(await response.text(), feed);
+      if (!items.length) {
+        throw new Error("No items parsed from feed");
+      }
+      return items;
+    } catch (error) {
+      if (attempt === retries) throw error;
+      await new Promise((resolve) => setTimeout(resolve, 1500 * (attempt + 1)));
+    }
   }
+}
 
-  return parseFeed(await response.text(), feed);
+function postProcessTranslation(text = "") {
+  if (!text) return "";
+  let result = String(text)
+    .replace(/(?:For release at|定于美国东部时间|供在美国东部|下午\d+:\d+放行)[\s\S]*?(?:--\s*>\s*)+/gi, "")
+    .replace(/(?:--\s*>\s*)+/g, "")
+    .replace(/(\d{1,2})FOMC月/g, "$1月 FOMC ")
+    .replace(/([\u4e00-\u9fff])\s+([\u4e00-\u9fff])/g, "$1$2")
+    .replace(/([\u4e00-\u9fff])\s+([，。、；：！？》）】])/g, "$1$2")
+    .replace(/([《（【])\s+([\u4e00-\u9fff])/g, "$1$2")
+    .replace(/\s{2,}/g, " ")
+    .trim();
+
+  const openCount = (result.match(/《/g) || []).length;
+  const closeCount = (result.match(/》/g) || []).length;
+  if (openCount > closeCount) {
+    result += "》".repeat(openCount - closeCount);
+  }
+  return result;
 }
 
 function formatDate(timestamp) {
@@ -194,27 +266,42 @@ function formatDate(timestamp) {
 
 function groupItems(items) {
   const groups = new Map();
+  for (const category of CATEGORY_ORDER) {
+    groups.set(category, []);
+  }
   for (const item of items) {
     if (!groups.has(item.category)) groups.set(item.category, []);
     groups.get(item.category).push(item);
+  }
+  for (const [category, group] of groups.entries()) {
+    if (!group.length) {
+      groups.delete(category);
+    } else {
+      group.sort((a, b) => b.date - a.date);
+    }
   }
   return groups;
 }
 
 function renderFinanceItems(items) {
   return items.map((item) => `
-          <a class="finance-item" href="${escapeHtml(item.localUrl)}">
-            <span${item.originalTitle ? ` title="${escapeHtml(item.originalTitle)}"` : ""}>${escapeHtml(item.title)}</span>
-            <time>${escapeHtml(formatDate(item.date))}</time>
-          </a>`).join("");
+          <article class="feed-card">
+            <div class="feed-card-row">
+              <a class="feed-card-title" href="${escapeHtml(item.localUrl)}"${item.originalTitle ? ` title="${escapeHtml(item.originalTitle)}"` : ""}>${escapeHtml(item.title)}</a>
+              <span class="feed-card-meta">
+                <span class="feed-source-badge">${escapeHtml(item.source)}</span>
+                <time>${escapeHtml(formatDate(item.date))}</time>
+              </span>
+            </div>${item.summary ? `
+            <p class="feed-card-summary">${escapeHtml(item.summary)}</p>` : ""}
+          </article>`).join("");
 }
 
-function renderShell({ title, description, activeNav, activeSection, body }) {
+function renderShell({ title, description, activeNav, body }) {
   const navActive = (name) => activeNav === name ? " nav-tab-active" : "";
-  const sectionActive = (name) => activeSection === name ? " section-tab-active" : "";
 
   return `<!DOCTYPE html>
-<html>
+<html lang="zh-CN">
 <head>
   <meta charset="utf-8">
   <title>${escapeHtml(title)} | 有时放纵</title>
@@ -238,10 +325,10 @@ function renderShell({ title, description, activeNav, activeSection, body }) {
                 <nav class="header-menu">
                   <ul>
                     <li><a class="nav-tab${navActive("it")}" href="/">IT</a></li>
-                    <li><a class="nav-tab" href="/ai/">AI</a></li>
+                    <li><a class="nav-tab${navActive("ai")}" href="/ai/">AI</a></li>
                     <li><a class="nav-tab${navActive("finance")}" href="/finance/">金融</a></li>
                     <li><a class="nav-tab${navActive("game")}" href="/game/">游戏</a></li>
-                    <li><a class="nav-tab" href="/archives">归档</a></li>
+                    <li><a class="nav-tab${navActive("archives")}" href="/archives/">归档</a></li>
                   </ul>
                 </nav>
               </section>
@@ -253,19 +340,13 @@ function renderShell({ title, description, activeNav, activeSection, body }) {
 
     <div class="mid-col">
       <div class="body-wrap finance-wrap">
-        <div class="section-tabs" aria-label="内容版块">
-          <a class="section-tab${sectionActive("it")}" href="/">IT</a>
-          <a class="section-tab" href="/ai/">AI</a>
-          <a class="section-tab${sectionActive("finance")}" href="/finance/">金融</a>
-          <a class="section-tab${sectionActive("game")}" href="/game/">游戏</a>
-        </div>
 ${body}
       </div>
 
       <footer id="footer">
         <div class="outer">
           <div id="footer-info">
-            <div class="footer-left">&copy; 2016 Kevin Roy</div>
+            <div class="footer-left">&copy; 2016–2026 Kevin Roy</div>
           </div>
         </div>
       </footer>
@@ -292,13 +373,12 @@ function renderPage(items, errors) {
 
   return renderShell({
     title: "金融消息",
-    description: "金融消息聚合",
+    description: "聚合华尔街见闻、日经中文网、雪球热议与美联储 / SEC 官方动态",
     activeNav: "finance",
-    activeSection: "finance",
     body: `
         <section class="finance-header">
           <h1>金融消息</h1>
-          <p>自动聚合公开 RSS 来源，标题和摘要会在构建时翻译为中文。更新时间：${escapeHtml(generatedAt)}</p>
+          <p>聚合华尔街见闻、日经中文网、雪球热议与美联储 / SEC 官方公告。<span class="feed-updated">更新时间：${escapeHtml(generatedAt)}</span></p>
         </section>
 ${sections || `
         <section class="finance-section">
@@ -315,9 +395,8 @@ function renderArticlePage(item) {
   const bodyParagraphs = String(body).split(/\n{2,}/).map((paragraph) => paragraph.trim()).filter(Boolean);
   return renderShell({
     title: item.title,
-    description: item.title,
+    description: item.summary || item.title,
     activeNav: "finance",
-    activeSection: "finance",
     body: `
         <article class="feed-detail">
           <p class="feed-detail-back"><a href="/finance/">返回金融消息</a></p>
@@ -367,27 +446,29 @@ async function main() {
     }
   });
 
-  items.sort((a, b) => b.date - a.date);
-  const enriched = await Promise.all(items.slice(0, MAX_ITEMS).map(async (item) => {
+  const enriched = await Promise.all(items.map(async (item) => {
     try {
       const content = await fetchOfficialContent(item);
-      return content ? { ...item, content } : item;
+      return content ? { ...item, content: content.slice(0, 900) } : item;
     } catch (error) {
       console.warn(`Content skipped: ${item.title} (${error.message})`);
       return item;
     }
   }));
 
-  const limited = (await translateItems(enriched, "finance")).map((item) => {
+  const translated = (await translateItems(enriched, "finance")).map((item) => {
     const slug = itemSlug(item);
-    return { ...item, slug, localUrl: `/finance/articles/${slug}/` };
+    const title = postProcessTranslation(item.title);
+    const content = postProcessTranslation(item.content);
+    const summary = truncateSummary(content);
+    return { ...item, title, summary, content, slug, localUrl: `/finance/articles/${slug}/` };
   });
 
   await fs.mkdir(path.dirname(OUTPUT_PATH), { recursive: true });
-  await writeArticlePages(limited);
-  await fs.writeFile(OUTPUT_PATH, renderPage(limited, errors), "utf8");
+  await writeArticlePages(translated);
+  await fs.writeFile(OUTPUT_PATH, renderPage(translated, errors), "utf8");
 
-  console.log(`Generated ${path.relative(ROOT, OUTPUT_PATH)} with ${limited.length} items.`);
+  console.log(`Generated ${path.relative(ROOT, OUTPUT_PATH)} with ${translated.length} items.`);
   if (errors.length) {
     console.warn(`Skipped ${errors.length} feeds: ${errors.map((error) => error.name).join(", ")}`);
   }

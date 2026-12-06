@@ -30,7 +30,10 @@
       "Jefferson": "杰斐逊",
       "Miran": "米兰",
       "Monetary Policy": "货币政策",
-      "Financial Stability": "金融稳定"
+      "Financial Stability": "金融稳定",
+      "Division of Examinations": "检查部门",
+      "Examination Priorities": "检查重点",
+      "Examinations": "检查"
     },
     "post": {
       "Cook ，": "库克，",
@@ -39,7 +42,15 @@
       "Miran ，": "米兰，",
       "烹饪，": "库克，",
       "美国证监会， FSA": "美国证监会、FSA",
-      "Hold Spring金融监管对话": "举行春季金融监管对话"
+      "Hold Spring金融监管对话": "举行春季金融监管对话",
+      "FSA Hold": "FSA 举行",
+      "9FOMC月": "9月 FOMC ",
+      "7FOMC月": "7月 FOMC ",
+      "6FOMC月": "6月 FOMC ",
+      "考试优先事项": "检查重点",
+      "考试部门": "检查部门",
+      "考试手册": "检查手册",
+      "美联储董事会并FOMC": "美联储与 FOMC "
     }
   },
   "game": {
@@ -71,7 +82,11 @@
       "博彩": "游戏",
       "爱科": "AGCO",
       "红魔Gaming": "红魔游戏",
-      "游戏电脑显示器": "游戏显示器"
+      "游戏电脑显示器": "游戏显示器",
+      "ELDEN戒指": "艾尔登法环",
+      "埃尔登戒指": "艾尔登法环",
+      "Elden戒指": "艾尔登法环",
+      " ：": "："
     }
   }
 }

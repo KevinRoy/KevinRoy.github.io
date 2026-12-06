@@ -8,9 +8,8 @@ const ROOT = path.resolve(__dirname, "..");
 const FEEDS_PATH = path.join(ROOT, "data", "game-feeds.json");
 const OUTPUT_PATH = path.join(ROOT, "game", "index.html");
 const ARTICLES_DIR = path.join(ROOT, "game", "articles");
-const MAX_ITEMS = 80;
-const GDELT_ENDPOINT = "https://api.gdeltproject.org/api/v2/doc/doc";
-const GDELT_DELAY_MS = 5500;
+const CATEGORY_ORDER = ["机核", "游研社", "Steam 官方更新"];
+const NON_ZH_EN_PATTERN = /[\u0400-\u04ff\u3040-\u30ff]/;
 
 const entityMap = {
   amp: "&",
@@ -22,7 +21,7 @@ const entityMap = {
 };
 
 function decodeEntities(value = "") {
-  return value.replace(/&(#x?[0-9a-fA-F]+|[a-zA-Z]+);/g, (_, entity) => {
+  return String(value).replace(/&(#x?[0-9a-fA-F]+|[a-zA-Z]+);/g, (_, entity) => {
     if (entity[0] === "#") {
       const code = entity[1].toLowerCase() === "x"
         ? Number.parseInt(entity.slice(2), 16)
@@ -33,8 +32,51 @@ function decodeEntities(value = "") {
   });
 }
 
+function stripCdata(value = "") {
+  return String(value)
+    .replace(/<!\[CDATA\[/gi, "")
+    .replace(/\]\]>/g, "");
+}
+
+function stripScripts(value = "") {
+  return String(value)
+    .replace(/<script\b[\s\S]*?<\/script>/gi, "")
+    .replace(/<style\b[\s\S]*?<\/style>/gi, "")
+    .replace(/<noscript\b[\s\S]*?<\/noscript>/gi, "");
+}
+
 function cleanText(value = "") {
-  return decodeEntities(String(value).replace(/<[^>]*>/g, "")).replace(/\s+/g, " ").trim();
+  return decodeEntities(stripCdata(decodeEntities(stripCdata(value))).replace(/<[^>]*>/g, "")).replace(/\s+/g, " ").trim();
+}
+
+function htmlToParagraphs(raw = "") {
+  const decoded = stripCdata(decodeEntities(stripCdata(raw)));
+  const unwrapped = stripScripts(decoded);
+  const withBreaks = unwrapped
+    .replace(/<\/(?:p|div|li|h[1-6]|blockquote)>/gi, "\n\n")
+    .replace(/<br\s*\/?>/gi, "\n\n");
+  return withBreaks
+    .split(/\n{2,}/)
+    .map((part) => cleanText(part))
+    .filter(Boolean)
+    .join("\n\n");
+}
+
+function cleanSteamContent(raw = "") {
+  return decodeEntities(String(raw))
+    .replace(/\\\[/g, "[")
+    .replace(/\\\]/g, "]")
+    .replace(/\[(?:\/)?[a-z*][^\]]*\]/gi, " ")
+    .replace(/\{STEAM_CLAN[^}]*\}\S*/gi, " ")
+    .replace(/<[^>]*>/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function truncateSummary(text = "", maxLength = 160) {
+  const flat = String(text).replace(/\s+/g, " ").trim();
+  if (flat.length <= maxLength) return flat;
+  return `${flat.slice(0, maxLength - 1).trim()}…`;
 }
 
 function escapeHtml(value = "") {
@@ -49,16 +91,19 @@ function itemSlug(item) {
   return crypto.createHash("sha1").update(item.link).digest("hex").slice(0, 12);
 }
 
+function rawTag(block, tagName) {
+  const match = block.match(new RegExp(`<${tagName}[^>]*>([\\s\\S]*?)<\\/${tagName}>`, "i"));
+  return match ? match[1] : "";
+}
+
+function firstTag(block, tagName) {
+  return cleanText(rawTag(block, tagName));
+}
+
 function parseDate(value) {
   if (!value) return 0;
-  if (typeof value === "number") return value * 1000;
-  const text = String(value);
-  const gdeltMatch = text.match(/^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})Z$/);
-  if (gdeltMatch) {
-    const [, year, month, day, hour, minute, second] = gdeltMatch;
-    return Date.UTC(Number(year), Number(month) - 1, Number(day), Number(hour), Number(minute), Number(second));
-  }
-  const time = Date.parse(text);
+  if (typeof value === "number") return value > 1e12 ? value : value * 1000;
+  const time = Date.parse(cleanText(value));
   return Number.isNaN(time) ? 0 : time;
 }
 
@@ -76,23 +121,19 @@ function formatDate(timestamp) {
   }).format(date).replace(/\//g, "-");
 }
 
-function delay(ms) {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
-
-function requestJson(url, redirects = 2) {
+function requestText(url, redirects = 3) {
   return new Promise((resolve, reject) => {
     const request = https.get(url, {
-      timeout: 45000,
+      timeout: 30000,
       headers: {
-        "user-agent": "KevinRoy.github.io game feed builder (contact: https://github.com/KevinRoy)",
-        "accept": "application/json, text/plain, */*",
+        "user-agent": "Mozilla/5.0 (compatible; KevinRoy.github.io game feed builder; +https://github.com/KevinRoy)",
+        "accept": "application/rss+xml, application/atom+xml, application/xml, application/json, text/plain, */*",
       },
     }, (response) => {
       const location = response.headers.location;
       if ([301, 302, 303, 307, 308].includes(response.statusCode) && location && redirects > 0) {
         response.resume();
-        resolve(requestJson(new URL(location, url), redirects - 1));
+        resolve(requestText(new URL(location, url), redirects - 1));
         return;
       }
 
@@ -106,12 +147,7 @@ function requestJson(url, redirects = 2) {
           reject(new Error(`${response.statusCode} ${response.statusMessage}`));
           return;
         }
-
-        try {
-          resolve(JSON.parse(body));
-        } catch (error) {
-          reject(new Error(`Invalid JSON: ${error.message}`));
-        }
+        resolve(body);
       });
     });
 
@@ -122,79 +158,122 @@ function requestJson(url, redirects = 2) {
   });
 }
 
-async function fetchJson(url, retries = 2) {
-  for (let attempt = 0; attempt <= retries; attempt += 1) {
-    try {
-      return await requestJson(url);
-    } catch (error) {
-      if (attempt === retries) throw error;
-    }
+async function fetchRss(feed) {
+  const xml = await requestText(feed.url);
+  const itemMatches = [...xml.matchAll(/<item\b[\s\S]*?<\/item>/gi)];
+  const entryMatches = [...xml.matchAll(/<entry\b[\s\S]*?<\/entry>/gi)];
+  const blocks = itemMatches.length ? itemMatches.map((m) => m[0]) : entryMatches.map((m) => m[0]);
+  const isAtom = !itemMatches.length;
 
-    await delay(2500 * (attempt + 1));
+  const items = blocks.map((block) => {
+    const title = firstTag(block, "title");
+    const linkMatch = isAtom ? block.match(/<link[^>]+href=["']([^"']+)["'][^>]*>/i) : null;
+    const rawLink = linkMatch ? decodeEntities(linkMatch[1]) : firstTag(block, "link");
+    const link = rawLink ? new URL(rawLink, feed.url).toString() : "";
+    const rawBody = rawTag(block, "content:encoded") ||
+      rawTag(block, "description") ||
+      rawTag(block, "summary") ||
+      rawTag(block, "content");
+    const content = htmlToParagraphs(rawBody).slice(0, 1200);
+    const date = parseDate(
+      firstTag(block, "pubDate") ||
+      firstTag(block, "published") ||
+      firstTag(block, "updated") ||
+      firstTag(block, "dc:date")
+    );
+
+    return {
+      title,
+      link,
+      summary: "",
+      content,
+      date,
+      source: feed.name,
+      category: feed.category,
+    };
+  }).filter((item) => item.title && item.link && !NON_ZH_EN_PATTERN.test(item.title));
+
+  if (!items.length) {
+    throw new Error("No items parsed from RSS feed");
   }
+
+  items.sort((a, b) => b.date - a.date);
+  return items.slice(0, feed.limit || 15);
 }
 
 async function fetchSteam(feed) {
   const url = new URL("https://api.steampowered.com/ISteamNews/GetNewsForApp/v2/");
   url.searchParams.set("appid", String(feed.appid));
   url.searchParams.set("count", "10");
-  const data = await fetchJson(url);
+  url.searchParams.set("feeds", "steam_community_announcements");
+  const data = JSON.parse(await requestText(url));
   const items = data.appnews && Array.isArray(data.appnews.newsitems) ? data.appnews.newsitems : [];
 
-  return items.map((item) => ({
-    title: `${feed.name}: ${cleanText(item.title)}`,
-    link: item.url,
-    content: cleanText(item.contents || "").slice(0, 900),
-    date: parseDate(item.date),
-    source: "Steam",
-    category: feed.category,
-  })).filter((item) => item.title && item.link);
+  return items
+    .map((item) => {
+      const rawTitle = cleanText(item.title);
+      const body = cleanSteamContent(item.contents || "").slice(0, 600);
+      return {
+        title: `${feed.name}: ${rawTitle}`,
+        rawTitle,
+        link: item.url,
+        summary: "",
+        content: body,
+        date: parseDate(item.date),
+        source: "Steam",
+        category: feed.category,
+      };
+    })
+    .filter((item) => item.rawTitle && item.link && !NON_ZH_EN_PATTERN.test(item.rawTitle))
+    .slice(0, feed.limit || 5);
 }
 
-async function fetchGdelt(feed) {
-  const url = new URL(GDELT_ENDPOINT);
-  url.searchParams.set("query", feed.query);
-  url.searchParams.set("mode", "ArtList");
-  url.searchParams.set("format", "json");
-  url.searchParams.set("maxrecords", "30");
-  url.searchParams.set("sort", "HybridRel");
-  url.searchParams.set("timespan", "7d");
-  const data = await fetchJson(url);
-  const articles = Array.isArray(data.articles) ? data.articles : [];
-
-  return articles.map((article) => ({
-    title: cleanText(article.title),
-    link: article.url,
-    summary: "",
-    date: parseDate(article.seendate || article.datetime),
-    source: cleanText(article.domain || feed.name),
-    category: feed.category,
-  })).filter((item) => item.title && item.link);
+function postProcessGameText(text = "") {
+  return String(text)
+    .replace(/\s*：\s*/g, "：")
+    .replace(/([\u4e00-\u9fff])\s+([\u4e00-\u9fff])/g, "$1$2")
+    .replace(/\s{2,}/g, " ")
+    .trim();
 }
 
 function groupItems(items) {
   const groups = new Map();
+  for (const category of CATEGORY_ORDER) {
+    groups.set(category, []);
+  }
   for (const item of items) {
     if (!groups.has(item.category)) groups.set(item.category, []);
     groups.get(item.category).push(item);
+  }
+  for (const [category, group] of groups.entries()) {
+    if (!group.length) {
+      groups.delete(category);
+    } else {
+      group.sort((a, b) => b.date - a.date);
+    }
   }
   return groups;
 }
 
 function renderItems(items) {
   return items.map((item) => `
-          <a class="finance-item" href="${escapeHtml(item.localUrl)}">
-            <span${item.originalTitle ? ` title="${escapeHtml(item.originalTitle)}"` : ""}>${escapeHtml(item.title)}</span>
-            <time>${escapeHtml(formatDate(item.date))}</time>
-          </a>`).join("");
+          <article class="feed-card">
+            <div class="feed-card-row">
+              <a class="feed-card-title" href="${escapeHtml(item.localUrl)}"${item.originalTitle ? ` title="${escapeHtml(item.originalTitle)}"` : ""}>${escapeHtml(item.title)}</a>
+              <span class="feed-card-meta">
+                <span class="feed-source-badge">${escapeHtml(item.source)}</span>
+                <time>${escapeHtml(formatDate(item.date))}</time>
+              </span>
+            </div>${item.summary ? `
+            <p class="feed-card-summary">${escapeHtml(item.summary)}</p>` : ""}
+          </article>`).join("");
 }
 
-function renderShell({ title, description, activeNav, activeSection, body }) {
+function renderShell({ title, description, activeNav, body }) {
   const navActive = (name) => activeNav === name ? " nav-tab-active" : "";
-  const sectionActive = (name) => activeSection === name ? " section-tab-active" : "";
 
   return `<!DOCTYPE html>
-<html>
+<html lang="zh-CN">
 <head>
   <meta charset="utf-8">
   <title>${escapeHtml(title)} | 有时放纵</title>
@@ -218,10 +297,10 @@ function renderShell({ title, description, activeNav, activeSection, body }) {
                 <nav class="header-menu">
                   <ul>
                     <li><a class="nav-tab${navActive("it")}" href="/">IT</a></li>
-                    <li><a class="nav-tab" href="/ai/">AI</a></li>
+                    <li><a class="nav-tab${navActive("ai")}" href="/ai/">AI</a></li>
                     <li><a class="nav-tab${navActive("finance")}" href="/finance/">金融</a></li>
                     <li><a class="nav-tab${navActive("game")}" href="/game/">游戏</a></li>
-                    <li><a class="nav-tab" href="/archives">归档</a></li>
+                    <li><a class="nav-tab${navActive("archives")}" href="/archives/">归档</a></li>
                   </ul>
                 </nav>
               </section>
@@ -233,19 +312,13 @@ function renderShell({ title, description, activeNav, activeSection, body }) {
 
     <div class="mid-col">
       <div class="body-wrap finance-wrap">
-        <div class="section-tabs" aria-label="内容版块">
-          <a class="section-tab${sectionActive("it")}" href="/">IT</a>
-          <a class="section-tab" href="/ai/">AI</a>
-          <a class="section-tab${sectionActive("finance")}" href="/finance/">金融</a>
-          <a class="section-tab${sectionActive("game")}" href="/game/">游戏</a>
-        </div>
 ${body}
       </div>
 
       <footer id="footer">
         <div class="outer">
           <div id="footer-info">
-            <div class="footer-left">&copy; 2016 Kevin Roy</div>
+            <div class="footer-left">&copy; 2016–2026 Kevin Roy</div>
           </div>
         </div>
       </footer>
@@ -272,13 +345,12 @@ function renderPage(items, errors) {
 
   return renderShell({
     title: "游戏资讯",
-    description: "游戏资讯聚合",
+    description: "聚合机核、游研社中文游戏资讯与 Steam 官方更新",
     activeNav: "game",
-    activeSection: "game",
     body: `
         <section class="finance-header">
           <h1>游戏资讯</h1>
-          <p>自动聚合 Steam 官方游戏更新和 GDELT 游戏新闻，标题和摘要会在构建时翻译为中文。更新时间：${escapeHtml(generatedAt)}</p>
+          <p>聚合机核、游研社中文游戏资讯与 Steam 官方更新公告。<span class="feed-updated">更新时间：${escapeHtml(generatedAt)}</span></p>
         </section>
 ${sections || `
         <section class="finance-section">
@@ -295,9 +367,8 @@ function renderArticlePage(item) {
   const bodyParagraphs = String(body).split(/\n{2,}/).map((paragraph) => paragraph.trim()).filter(Boolean);
   return renderShell({
     title: item.title,
-    description: item.title,
+    description: item.summary || item.title,
     activeNav: "game",
-    activeSection: "game",
     body: `
         <article class="feed-detail">
           <p class="feed-detail-back"><a href="/game/">返回游戏资讯</a></p>
@@ -328,42 +399,43 @@ async function writeArticlePages(items) {
 async function main() {
   const config = JSON.parse(await fs.readFile(FEEDS_PATH, "utf8"));
   const tasks = [
-    ...config.steam.map((feed) => ({ feed, type: "steam", run: () => fetchSteam(feed) })),
-    ...config.gdelt.map((feed) => ({ feed, type: "gdelt", run: () => fetchGdelt(feed) })),
+    ...(config.rss || []).map((feed) => ({ feed, run: () => fetchRss(feed) })),
+    ...(config.steam || []).map((feed) => ({ feed, run: () => fetchSteam(feed) })),
   ];
+
+  const results = await Promise.allSettled(tasks.map((task) => task.run()));
   const errors = [];
   const seen = new Set();
   const items = [];
 
-  for (const task of tasks) {
-    try {
-      if (task.type === "gdelt") {
-        await delay(GDELT_DELAY_MS);
-      }
-      const result = await task.run();
-
-      for (const item of result) {
-        const key = item.link.replace(/#.*$/, "");
-        if (seen.has(key)) continue;
-        seen.add(key);
-        items.push(item);
-      }
-    } catch (error) {
-      errors.push({ name: task.feed.name, message: error.message });
+  results.forEach((result, index) => {
+    const { feed } = tasks[index];
+    if (result.status === "rejected") {
+      errors.push({ name: feed.name, message: result.reason.message });
+      return;
     }
-  }
 
-  items.sort((a, b) => b.date - a.date);
-  const limited = (await translateItems(items.slice(0, MAX_ITEMS), "game")).map((item) => {
+    for (const item of result.value) {
+      const key = item.link.replace(/#.*$/, "");
+      if (seen.has(key)) continue;
+      seen.add(key);
+      items.push(item);
+    }
+  });
+
+  const translated = (await translateItems(items, "game")).map((item) => {
     const slug = itemSlug(item);
-    return { ...item, slug, localUrl: `/game/articles/${slug}/` };
+    const title = postProcessGameText(item.title);
+    const content = postProcessGameText(item.content);
+    const summary = truncateSummary(content);
+    return { ...item, title, summary, content, slug, localUrl: `/game/articles/${slug}/` };
   });
 
   await fs.mkdir(path.dirname(OUTPUT_PATH), { recursive: true });
-  await writeArticlePages(limited);
-  await fs.writeFile(OUTPUT_PATH, renderPage(limited, errors), "utf8");
+  await writeArticlePages(translated);
+  await fs.writeFile(OUTPUT_PATH, renderPage(translated, errors), "utf8");
 
-  console.log(`Generated ${path.relative(ROOT, OUTPUT_PATH)} with ${limited.length} items.`);
+  console.log(`Generated ${path.relative(ROOT, OUTPUT_PATH)} with ${translated.length} items.`);
   if (errors.length) {
     console.warn(`Skipped ${errors.length} feeds: ${errors.map((error) => error.name).join(", ")}`);
   }
