@@ -1,0 +1,25 @@
+{
+  "aibase": [
+    {
+      "name": "AIBase AI 日报",
+      "category": "AIBase AI 日报",
+      "url": "https://news.aibase.com/zh/daily",
+      "pathPrefix": "/zh/daily/",
+      "limit": 10
+    },
+    {
+      "name": "AIBase 每日快讯",
+      "category": "AIBase 每日快讯",
+      "url": "https://news.aibase.com/zh/news",
+      "pathPrefix": "/zh/news/",
+      "limit": 20
+    }
+  ],
+  "aihot": [
+    {
+      "name": "AIHOT 精选",
+      "category": "AIHOT 精选",
+      "url": "https://aihot.news/api/v1/items?mode=selected&window=7d&limit=25"
+    }
+  ]
+}
