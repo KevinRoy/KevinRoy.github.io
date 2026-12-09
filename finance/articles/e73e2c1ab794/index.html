@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <title>从缓存下沉谈谈AI存储分层与周期定价 | 有时放纵</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+  <meta name="description" content="昨晚美股科技涨跌不一，纳指收涨0.84%。板块内部延续分化，网络安全与软件领涨，半导体则相对承压。费半收跌0.65%，英伟达录得五连跌，美光在前一日下跌6.73%后再跌1.93%。 近期存储板块的震荡，恰逢业界接连浮现几组信号。技术端，谷歌、MiniMax宣布将大模型推理中的键值缓存（KV Cache）引入固态硬盘S…">
+  <link rel="icon" type="image/x-icon" href="/favicon.ico">
+  <link rel="stylesheet" href="/css/style.css" type="text/css">
+</head>
+<body>
+  <div id="container">
+    <div class="left-col">
+      <div class="overlay"></div>
+      <div class="intrude-less">
+        <header id="header" class="inner">
+          <hgroup>
+            <h1 class="header-author"><a href="/">Kevin Roy</a></h1>
+          </hgroup>
+          <div class="switch-area">
+            <div class="switch-wrap">
+              <section class="switch-part switch-part1">
+                <nav class="header-menu">
+                  <ul>
+                    <li><a class="nav-tab" href="/">IT</a></li>
+                    <li><a class="nav-tab" href="/ai/">AI</a></li>
+                    <li><a class="nav-tab nav-tab-active" href="/finance/">金融</a></li>
+                    <li><a class="nav-tab" href="/game/">游戏</a></li>
+                    <li><a class="nav-tab" href="/archives/">归档</a></li>
+                  </ul>
+                </nav>
+              </section>
+            </div>
+          </div>
+        </header>
+      </div>
+    </div>
+
+    <div class="mid-col">
+      <div class="body-wrap finance-wrap">
+
+        <article class="feed-detail">
+          <p class="feed-detail-back"><a href="/finance/">返回金融消息</a></p>
+          <header class="feed-detail-header">
+            <h1>从缓存下沉谈谈AI存储分层与周期定价</h1>
+            <p>2026-12-09 18:03 · 雪球热议</p>
+          </header>
+          <div class="feed-detail-body">
+            <p>昨晚美股科技涨跌不一，纳指收涨0.84%。板块内部延续分化，网络安全与软件领涨，半导体则相对承压。费半收跌0.65%，英伟达录得五连跌，美光在前一日下跌6.73%后再跌1.93%。 近期存储板块的震荡，恰逢业界接连浮现几组信号。技术端，谷歌、MiniMax宣布将大模型推理中的键值缓存（KV Cache）引入固态硬盘SSD，利用每GB超百倍的介质价差为高并发推理降本；而在市场端，部分机构开始下调美光、海力士等存储原厂目标价，提示存储周期可能最快于2027年见顶。 一边是AI智能体推高长上下文存储需求、SSD开始承接显存溢出，另一边是存储估值愈发遭到质疑。SSD下沉、大模型存储分层会带来哪些影响？在周期拐点渐近的当下，存储股定价逻辑又该如何调整？简单谈谈看法。 提示：本文仅为学习思考记录，不构成任何投资建议。 一、缓存下沉SSD：存储分层的必然与边界 1. 智能体时代，为何显存先于算力告急？ 很长一段时间内，AI基建的核心矛盾是算力短缺，但随着应用逐渐转向长程智能体，存储容量成为了比计算本身更紧迫的瓶颈。 过去让模型写一封邮件，几百字便结束一次交互；如今智能体可能连续运行十几个小时、经历数千轮工具调用，上下文动辄百万级Token。模型每生成一个新字都要回顾此前的对话历史，为了避免每次都从头重算，系统会把历史中间的结果保留下来，这就是KV缓存。简单来说，它就是AI工作时摊在桌上的一摞草稿纸。 问题在于，这张桌面太小也太贵。为保证读取速度，KV缓存必须放在紧邻计算核心的高带宽内存HBM中。按测算，HBM每GB成本约220美元，普通内存DRAM约10至34美元，而企业级SSD仅约1.25美元，HBM与SSD单位容量成本相差约176倍。长程任务和多线程并发涌入后，海量草稿纸迅速塞满显存，经常出现算力单元尚有余力、显存却已爆满的局面，厂商不得不为了显存容量去增购昂贵的加速卡，这在规模化推理面前显然难以为继。 2. 谷歌与MiniMax的两种落地方案面对这一问题，算力充裕的谷歌与在硬件受限下追求效率的MiniMax，同时指向了SSD，不过两者技术层级并不相同。</p>
+          </div>
+          <p class="feed-detail-source"><a href="http://www.xueqiu.com/5332385101/420342374" target="_blank" rel="noopener">查看原文</a></p>
+        </article>
+
+      </div>
+
+      <footer id="footer">
+        <div class="outer">
+          <div id="footer-info">
+            <div class="footer-left">&copy; 2016–2026 Kevin Roy</div>
+          </div>
+        </div>
+      </footer>
+    </div>
+  </div>
+</body>
+</html>
