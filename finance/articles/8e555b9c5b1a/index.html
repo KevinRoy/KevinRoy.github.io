@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <title>GPT-Ada绕过CUDA，撼动英伟达最强护城河？ | 有时放纵</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+  <meta name="description" content="英伟达最难被竞争对手复制的优势，可能正在迎来一次新的考验。 过去，AI芯片竞争不只是比谁的GPU算力更强。英伟达真正难以撼动的优势，还在于围绕GPU建立的CUDA软件生态：开发工具、编译器、底层算子库以及庞大的开发者群体。客户一旦围绕CUDA搭建起开发和部署体系，转向其他芯片就意味着重新适配软件、优化算子，承担时间和…">
+  <link rel="icon" type="image/x-icon" href="/favicon.ico">
+  <link rel="stylesheet" href="/css/style.css" type="text/css">
+</head>
+<body>
+  <div id="container">
+    <div class="left-col">
+      <div class="overlay"></div>
+      <div class="intrude-less">
+        <header id="header" class="inner">
+          <hgroup>
+            <h1 class="header-author"><a href="/">Kevin Roy</a></h1>
+          </hgroup>
+          <div class="switch-area">
+            <div class="switch-wrap">
+              <section class="switch-part switch-part1">
+                <nav class="header-menu">
+                  <ul>
+                    <li><a class="nav-tab" href="/">IT</a></li>
+                    <li><a class="nav-tab" href="/ai/">AI</a></li>
+                    <li><a class="nav-tab nav-tab-active" href="/finance/">金融</a></li>
+                    <li><a class="nav-tab" href="/game/">游戏</a></li>
+                    <li><a class="nav-tab" href="/archives/">归档</a></li>
+                  </ul>
+                </nav>
+              </section>
+            </div>
+          </div>
+        </header>
+      </div>
+    </div>
+
+    <div class="mid-col">
+      <div class="body-wrap finance-wrap">
+
+        <article class="feed-detail">
+          <p class="feed-detail-back"><a href="/finance/">返回金融消息</a></p>
+          <header class="feed-detail-header">
+            <h1>GPT-Ada绕过CUDA，撼动英伟达最强护城河？</h1>
+            <p>2026-12-22 17:45 · 华尔街见闻</p>
+          </header>
+          <div class="feed-detail-body">
+            <p>英伟达最难被竞争对手复制的优势，可能正在迎来一次新的考验。 过去，AI芯片竞争不只是比谁的GPU算力更强。英伟达真正难以撼动的优势，还在于围绕GPU建立的CUDA软件生态：开发工具、编译器、底层算子库以及庞大的开发者群体。客户一旦围绕CUDA搭建起开发和部署体系，转向其他芯片就意味着重新适配软件、优化算子，承担时间和工程成本。 这也是AMD等竞争对手长期面临的难题。即使硬件性能和价格具有吸引力，软件生态的差距仍可能阻碍客户大规模迁移。 但OpenAI新模型GPT-Ada带来了一个新的变量：如果AI智能体可以直接编写GPU内核、重构底层代码，并自动优化多GPU之间的任务调度，那么芯片厂商之间的软件适配成本就可能大幅下降。 SemiAnalysis的最新测试显示，经过GPT-Ada优化，AMD MI355X在特定推理任务中的单位成本性能达到英伟达GB300公开方案的2.09倍。这可能动摇英伟达长期依赖CUDA建立的软件壁垒。 图片来源：SemiAnalysis OpenAI还给出了一个更具冲击力的成本估算：在处理相同流量的情况下，GPT-Ada优化后的软件有望将所需硬件支出从1亿美元降至最低2800万美元，意味着硬件成本最高可降低72%。 这意味着，CUDA过去赖以构筑的部分迁移壁垒，开始面临新的挑战。 GPT-Ada重写底层代码，AMD芯片跑出更高性价比这次引发市场关注的，是SemiAnalysis在12月21日发布的一组测试。 在月之暗面的Kimi K3.1 Pro模型上，OpenAI让GPT-Ada优化AMD Instinct MI355X和英伟达GB300 NVL72的推理代码。SemiAnalysis随后使用自家的AgentX 1.0基准进行了测试和验证。 结果显示，在每用户交互速度达到571 tokens/s的测试条件下，经过GPT-Ada优化的AMD MI355X，每美元总拥有成本（TCO）所能提供的性能，达到最佳公开GB300 NVL72方案的2.09倍。SemiAnalysis的成本模型显示，MI355X每块GPU每小时成本为1.5</p>
+          </div>
+          <p class="feed-detail-source"><a href="https://wallstreetcn.com/articles/3788672" target="_blank" rel="noopener">查看原文</a></p>
+        </article>
+
+      </div>
+
+      <footer id="footer">
+        <div class="outer">
+          <div id="footer-info">
+            <div class="footer-left">&copy; 2016–2026 Kevin Roy</div>
+          </div>
+        </div>
+      </footer>
+    </div>
+  </div>
+</body>
+</html>
