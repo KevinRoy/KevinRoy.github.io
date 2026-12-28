@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <title>GPT6.3 Astra也没捏住的细节，让字节的新模型悄悄拿下了 | 有时放纵</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+  <meta name="description" content="在前些天的文章中，我们介绍了当代Vibe Coding第一（神）人xQc。 他告诉AI，自己有智力障碍，什么都不懂，让AI自行发挥，最好还能产生点幻觉；如果遇到偷懒的AI，他会开启压力模式疯狂下达指令，吓得神志不清的AI开始思考如何才能逃离原生家庭…… 不过在xQc的许愿式编程中，他也遇到过一些棘手的问题。比如他总感…">
+  <link rel="icon" type="image/x-icon" href="/favicon.ico">
+  <link rel="stylesheet" href="/css/style.css" type="text/css">
+</head>
+<body>
+  <div id="container">
+    <div class="left-col">
+      <div class="overlay"></div>
+      <div class="intrude-less">
+        <header id="header" class="inner">
+          <hgroup>
+            <h1 class="header-author"><a href="/">Kevin Roy</a></h1>
+          </hgroup>
+          <div class="switch-area">
+            <div class="switch-wrap">
+              <section class="switch-part switch-part1">
+                <nav class="header-menu">
+                  <ul>
+                    <li><a class="nav-tab" href="/">IT</a></li>
+                    <li><a class="nav-tab" href="/ai/">AI</a></li>
+                    <li><a class="nav-tab" href="/finance/">金融</a></li>
+                    <li><a class="nav-tab nav-tab-active" href="/game/">游戏</a></li>
+                    <li><a class="nav-tab" href="/archives/">归档</a></li>
+                  </ul>
+                </nav>
+              </section>
+            </div>
+          </div>
+        </header>
+      </div>
+    </div>
+
+    <div class="mid-col">
+      <div class="body-wrap finance-wrap">
+
+        <article class="feed-detail">
+          <p class="feed-detail-back"><a href="/game/">返回游戏资讯</a></p>
+          <header class="feed-detail-header">
+            <h1>GPT6.3 Astra也没捏住的细节，让字节的新模型悄悄拿下了</h1>
+            <p>2026-12-28 00:00 · 游研社</p>
+          </header>
+          <div class="feed-detail-body">
+            <p>在前些天的文章中，我们介绍了当代Vibe Coding第一（神）人xQc。 他告诉AI，自己有智力障碍，什么都不懂，让AI自行发挥，最好还能产生点幻觉；如果遇到偷懒的AI，他会开启压力模式疯狂下达指令，吓得神志不清的AI开始思考如何才能逃离原生家庭…… 不过在xQc的许愿式编程中，他也遇到过一些棘手的问题。比如他总感觉AI制作的3D模型不够精美，也没有实现他想要的效果。在消耗了无数的token之后，xQc终于找到了一条行之有效的解决方法：把自己变成游戏模型。 当然了，xQc跑通的这套3D建模开发流程对于普通人来说其实没有太多的参考价值，毕竟人家本来就不差钱，而且还勾搭上了OpenAI的官方人员，拿到了无限token的账号，才能随心所欲地调用AI为他建模。 但在Seed3D 3.0发布之后，游戏开发领域的3D建模难题，或许正在迎来全新的解决方式。 12月14日，字节跳动Seed团队发布新一代3D生成大模型Seed3D 3.0，并在即梦网页版首发上线。这次大规模升级带来的变化，是AI生成的3D资产，真的能参与实际的游戏开发了。 1 在介绍Seed3D 3.0之前，先讲讲现阶段的AI 3D建模还有哪些难以解决的痛点。 尽管从GPT6 Astra开始，OpenAI就一直在强化GPT的3D建模能力，但即便到了最新版的GPT6.3 Astra里，很多毛病依然存在。 比如，最直观的例子便是，GPT6.3 Astra依然没有彻底解决模型爱偷懒的问题。很多时候One Shot生成的建模乍一看似乎效果还不错，但仔细查验才能发现其实存在大量不尽如人意的瑕疵。 这一点在二次元风格的模型上尤为突出。最近能看到不少使用GPT6.3 Astra的用户都表示，虽然二次元风格的角色建模大体上都还说得过去，但具体到面部、发丝等细节处，就显得没有那么精致了。 GPT6.3 Astra的原生输出模态仍然是文本，所谓的3D建模，也只是编写Python建模脚本并且用Blender执行代码进行渲染。如何将视觉上的美感和空间结构，精确地转化为数学表达，是这类LLM面临的最大难题。 所以这时候就要请出拥有专门训练的原生3D生成AI模型了。通过使用海量真实三维资产训练，能在一定程度上强化模型的建模能力。 实际上，此前行业内的标杆一直是Tripo，用户能通过上传参考图生成白模，支持部件拆分与补全，还能自动绑定骨骼，生成PBR材质，甚至直接导入游戏引擎，打通整套制作流程。 而在Seed3D 3.0发布之后，普通开发者又多了一个可靠的选择。 根据官方使用手册介绍，Seed3D 3.0这次主打的是“精度可选、视角可控、部件可修”。不仅大幅改善了三维生成范式，而且还在提升几何精度、纹理清晰度与PBR材质表现上限的同时，还推动了3D生成融入真实工作流。 比如这组示例，宅楼的正面细节十分</p>
+          </div>
+          <p class="feed-detail-source"><a href="https://www.yystv.cn/p/14815" target="_blank" rel="noopener">查看原文</a></p>
+        </article>
+
+      </div>
+
+      <footer id="footer">
+        <div class="outer">
+          <div id="footer-info">
+            <div class="footer-left">&copy; 2016–2026 Kevin Roy</div>
+          </div>
+        </div>
+      </footer>
+    </div>
+  </div>
+</body>
+</html>
